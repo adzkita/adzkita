@@ -7,8 +7,8 @@
 <div class="card" id="topupCard" style="display:none"><h3>Top Up Poin</h3><button onclick="topup(100,25000)">100 Poin - Rp 25.000</button> <button onclick="topup(300,59000)">300 Poin - Rp 59.000 PALING LARIS</button> <button onclick="topup(1000,149000)">1000 Poin - Rp 149.000</button><p>Bayar via QRIS - setelah bayar, klik Sudah Bayar di bawah (simulasi, nanti sambung Midtrans)</p><button class="red" onclick="confirmTopup()">Saya Sudah Bayar</button></div>
 <div class="card"><h3>Riwayat Poin</h3><ul id="riwayat"></ul></div>
 <script>
-const SUPABASE_URL = "GANTI_DENGAN_PROJECT_URL_KAMU";
-const SUPABASE_KEY = "GANTI_DENGAN_ANON_KEY_KAMU";
+const SUPABASE_URL = "https://hvftbtozhpfsokppenqj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_-w9S4-XQ6W6a41lfC29mcw_9kfhtXhN";
 let supabaseClient = null;
 if(SUPABASE_URL.startsWith("https")){ supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
 let poin=0, user=null, pendingTopup=null;
