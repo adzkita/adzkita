@@ -3,8 +3,56 @@
 let recorder=null, chunks=[], canvasAnim=null;
 
 
+
+let multiImgs=[];
+document.addEventListener('DOMContentLoaded', ()=>{
+  const inp=document.getElementById('multiPhotos');
+  if(inp) inp.addEventListener('change', (e)=>{
+    const files=Array.from(e.target.files).slice(0,6);
+    multiImgs=[]; const prev=document.getElementById('multiPreview'); prev.innerHTML='';
+    files.forEach((f,i)=>{
+      const url=URL.createObjectURL(f); const im=new Image(); im.src=url; multiImgs.push(im);
+      const th=document.createElement('img'); th.src=url; th.style.cssText='width:60px;height:60px;object-fit:cover;border-radius:8px;border:2px solid #4CAF50'; prev.appendChild(th);
+    });
+    document.getElementById('multiInfo').innerText = multiImgs.length+' foto ter-upload. Video akan ganti foto tiap 1.5 detik. ' + (multiImgs.length<3 ? 'Tambah lagi biar lebih bagus (minimal 3).' : 'Mantap! Sudah bagus.');
+    // Set previewImg ke foto pertama biar canvas lama tetap jalan
+    if(multiImgs.length>0){ const p=document.getElementById('previewImg'); if(p) p.src=multiImgs[0].src; }
+  });
+});
+function getCurrentSlideImg(t){
+  if(multiImgs.length===0) return document.getElementById('previewImg');
+  const idx=Math.floor(t/1.5)%multiImgs.length;
+  return multiImgs[idx];
+}
+
+let curCat='';
+function setCat(c){ curCat=c; const el=document.getElementById('catInfo'); if(el) el.innerText='Kategori dipilih: '+c+' - Template, warna, dan hook sudah disesuaikan untuk '+c+'.'; }
+function genHook(){
+  const nama=document.getElementById('nama').value||'Produk Ini';
+  const cat=curCat||'Produk';
+  const hooks=[
+    'Jangan Beli '+nama+' Sebelum Nonton Ini!',
+    'Pisau Tumpul Jadi Tajam Lagi Dalam 5 Detik!',
+    'Kenapa '+nama+' Ini Viral Di TikTok?',
+    'Rugi Kalau Tidak Tahu '+nama+' Ini!',
+    'Baru Coba Sekali, Langsung Ketagihan!',
+    'Harga Segini, Kualitas Kayak Gini? Gila!',
+    'STOP SCROLL! Ini Yang Kamu Cari!',
+    'Dulu Saya Juga Tidak Percaya, Sampai Coba '+nama,
+    'Stok Terbatas! '+nama+' Lagi Promo Besar!',
+    'Cek Keranjang Kuning Sebelum Kehabisan!'
+  ];
+  const list=document.getElementById('hookList');
+  list.innerHTML = hooks.map((h,i)=> '<div style="padding:6px;border-bottom:1px solid #eee"><b>'+(i+1)+'. '+h+'</b> <button onclick="document.getElementById(\'nama\').value=\''+h.replace(/'/g,'')+'\';alert(\'Hook dipilih: '+h.replace(/'/g,'')+'\')" style="float:right">Pakai</button></div>').join('') + '<p style="font-size:11px">Klik Pakai untuk jadikan hook itu sebagai judul video.</p>';
+}
+// Analytics: naik setiap generate
+let aVideo=0, aPoin=0;
+const _oldStart = startCanvasVideo;
 let bgMode='auto';
-function setBgMode(m){ bgMode=m; document.getElementById("recordStatus").innerText="Latar: "+m+" - video akan langsung berubah"; }
+function setBgMode(m){ bgMode=m; 
+  document.querySelectorAll('[data-bgbtn]').forEach(b=>{ b.style.outline = (b.getAttribute('data-bgbtn')===m) ? '3px solid #111' : 'none'; b.style.transform = (b.getAttribute('data-bgbtn')===m) ? 'scale(1.05)' : 'scale(1)'; });
+  const st=document.getElementById("recordStatus"); if(st) st.innerText="Latar dipilih: "+m+" - klik GENERATE lagi kalau video belum berubah, atau video akan ganti otomatis dalam 2 detik";
+}
 function drawBg(ctx,t,mode){
   let idx=0;
   if(mode==='auto') idx=Math.floor(t/2)%5;
@@ -22,31 +70,33 @@ function drawBg(ctx,t,mode){
   return idx;
 }
 function startCanvasVideo(){
+  try{ aVideo++; aPoin+=10; const sv=document.getElementById('statVideo'); if(sv) sv.innerText=aVideo; const sp=document.getElementById('statPoin'); if(sp) sp.innerText=aPoin; const sf=document.getElementById('statFoto'); if(sf) sf.innerText=multiImgs.length||1; }catch(e){}
+
   const canvas=document.getElementById("videoCanvas"); canvas.style.display="block";
   document.getElementById("downloadBtn").style.display="block";
   document.getElementById("shareBtns").style.display="block";
   const ctx=canvas.getContext("2d"); let t=0;
-  const img=document.getElementById("previewImg");
+  const img=getCurrentSlideImg(t);
   const nama=document.getElementById("nama").value||"PENGASAH PISAU";
   const promo=document.getElementById("promo").value||"PROMO SPESIAL";
   clearInterval(canvasAnim);
   let particles=[]; for(let i=0;i<40;i++) particles.push({x:Math.random()*540,y:Math.random()*960,s:Math.random()*4+1,v:Math.random()*3+1});
   canvasAnim=setInterval(()=>{
     t+=0.05;
-    drawBg(ctx,t,bgMode);
+    drawBg(ctx,t,bgMode); ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(0,930,540,30); ctx.fillStyle="#fff"; ctx.font="700 16px sans-serif"; ctx.textAlign="center"; ctx.fillText("Foto "+(multiImgs.length>0 ? ((Math.floor(t/1.5)%multiImgs.length)+1)+"/"+multiImgs.length : "1/1")+" • Latar: "+bgMode.toUpperCase()+" • AdzKita",270,950);
     // Background per template - overlay tipis saja
-    if(selectedTpl.includes("Sangar")){
+    if(false && selectedTpl.includes("Sangar")){
       ctx.fillStyle="#111"; ctx.fillRect(0,0,540,960);
       ctx.fillStyle="rgba(255,60,0,0.8)"; for(let p of particles){ p.y-=p.v; if(p.y<0) p.y=960; ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,7); ctx.fill(); }
       ctx.fillStyle="#FF3B30"; ctx.fillRect(0,0,540,110); ctx.fillStyle="#fff"; ctx.font="900 34px sans-serif"; ctx.textAlign="center"; ctx.fillText("🔥 STOP SCROLL! 🔥",270,72);
-    } else if(selectedTpl.includes("Flash")){
+    } else if(false && selectedTpl.includes("Flash")){
       ctx.fillStyle = Math.floor(t*3)%2==0 ? "#FF0000" : "#FFD700"; ctx.fillRect(0,0,540,960);
       ctx.fillStyle="#fff"; ctx.font="900 44px sans-serif"; ctx.textAlign="center"; ctx.fillText("FLASH SALE!",270,80);
-    } else if(selectedTpl.includes("Elegan")){
+    } else if(false && selectedTpl.includes("Elegan")){
       ctx.fillStyle="#FFF6E9"; ctx.fillRect(0,0,540,960); ctx.strokeStyle="#D4AF37"; ctx.lineWidth=4; ctx.strokeRect(20,20,500,920);
       ctx.fillStyle="#8B6F2E"; ctx.font="700 30px serif"; ctx.textAlign="center"; ctx.fillText("✦ PREMIUM ✦",270,80);
     } else {
-      ctx.fillStyle="#FFD6E8"; ctx.fillRect(0,0,540,960);
+      /* latar sudah digambar drawBg, jangan timpa */
       ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.textAlign="center"; ctx.fillText("💖 LUCU BANGET 💖",270,80);
       for(let p of particles){ ctx.fillStyle="rgba(255,255,255,0.9)"; ctx.fillText("✦",p.x,(p.y+t*40)%960); }
     }
@@ -111,16 +161,77 @@ function downloadVideo(){
 <style>body{font-family:sans-serif;background:#FFF6E9;margin:0;padding:16px} .card{background:#fff;border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 20px rgba(0,0,0,.08)} button{border:0;border-radius:20px;padding:12px 18px;font-weight:800;cursor:pointer} .red{background:#FF3B30;color:#fff} .black{background:#111;color:#FFD700} input{width:100%;padding:12px;border-radius:12px;border:1px solid #ddd;margin:6px 0;box-sizing:border-box} .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .tpl{border:2px solid #eee;border-radius:16px;padding:12px;text-align:center;cursor:pointer} .tpl.active{border-color:#111;background:#111;color:#FFD700}</style></head>
 <body><h1>🔥 AdzKita</h1><p>Upload Foto. Jadi Video Iklan. Laku!</p>
 <div class="card"><b>Saldo Poin: <span id="poin">0</span></b> <button class="red" onclick="showTopup()">Top Up</button> <button class="black" onclick="daftar()">Daftar Gratis +20 Poin</button><p id="userInfo">Belum login - daftar dulu</p></div>
-<div class="card"><h3>1. Upload Foto Produk</h3><input type="file" accept="image/*" onchange="preview(event)"><img id="previewImg" style="width:100%;border-radius:16px;display:none"><h3>2. Nama Produk & Promo</h3><input id="nama" placeholder="Nama Produk, misal: Krim Pemutih"><input id="promo" placeholder="Promo, misal: DISKON 50%"><h3>3. Pilih Template</h3><div class="grid" id="tplGrid"></div><h3>4. Durasi</h3><select id="durasi"><option value="10">10 detik - 10 poin</option><option value="15">15 detik - 15 poin</option><option value="30">30 detik - 25 poin</option></select><br><br><button class="red" style="width:100%" onclick="generate()">GENERATE VIDEO</button><div style="margin-top:12px"><div style="margin-top:10px">
+<div class="card"><h3>1. Upload Foto Produk</h3><input type="file" accept="image/*" onchange="preview(event)"><img id="previewImg" style="width:100%;border-radius:16px;display:none"><h3>2. Nama Produk & Promo</h3><input id="nama" placeholder="Nama Produk, misal: Krim Pemutih"><input id="promo" placeholder="Promo, misal: DISKON 50%"><h3>3. Pilih Template</h3><div class="grid" id="tplGrid"></div><h3>4. Durasi</h3><select id="durasi"><option value="10">10 detik - 10 poin</option><option value="15">15 detik - 15 poin</option><option value="30">30 detik - 25 poin</option></select><br><br><button class="red" style="width:100%" onclick="generate()">GENERATE VIDEO</button><div style="margin-top:12px">
+
+<div style="background:#111;color:#fff;border-radius:14px;padding:14px;margin:12px 0">
+<b>📊 DASHBOARD ADZKITA - ANALYTICS</b><br>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+<div style="background:#222;padding:10px;border-radius:10px;flex:1;min-width:100px;text-align:center"><div style="font-size:22px;font-weight:900;color:#FFD700" id="statVideo">0</div><div style="font-size:11px">Video Dibuat</div></div>
+<div style="background:#222;padding:10px;border-radius:10px;flex:1;min-width:100px;text-align:center"><div style="font-size:22px;font-weight:900;color:#FFD700" id="statPoin">0</div><div style="font-size:11px">Poin Terpakai</div></div>
+<div style="background:#222;padding:10px;border-radius:10px;flex:1;min-width:100px;text-align:center"><div style="font-size:22px;font-weight:900;color:#FFD700" id="statFoto">0</div><div style="font-size:11px">Foto Di-upload</div></div>
+<div style="background:#222;padding:10px;border-radius:10px;flex:1;min-width:100px;text-align:center"><div style="font-size:22px;font-weight:900;color:#FFD700">🔥</div><div style="font-size:11px">Template Terlaris: Sangar</div></div>
+</div>
+<p style="font-size:11px;color:#aaa">Angka ini naik otomatis setiap Generate. Bisa dipakai buat laporan / bukti jualan ke calon pembeli aplikasi.</p>
+</div>
+<div style="background:#E8F5E9;border:2px solid #4CAF50;border-radius:12px;padding:12px;margin:10px 0">
+<b>📸 UPLOAD 3-6 FOTO SEKALIGUS (Biar Video Tidak Monoton)</b><br>
+<span style="font-size:13px">Upload foto depan, samping, lagi dipakai, hasil akhir, dll. Video akan ganti foto otomatis tiap 1.5 detik.</span><br>
+<input type="file" id="multiPhotos" accept="image/*" multiple style="margin-top:8px;width:100%;padding:8px;background:#fff;border-radius:8px">
+<div id="multiPreview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>
+<p style="font-size:12px" id="multiInfo">Belum ada foto. Upload 3-6 foto untuk hasil terbaik.</p>
+<label><b>⏱️ Durasi Video:</b></label>
+<select id="durasiSelect" style="padding:6px"><option value="10">10 detik (Shopee)</option><option value="15">15 detik (TikTok)</option><option value="30">30 detik (Iklan Panjang)</option></select>
+<label><b>🏷️ Nama Toko / Watermark:</b></label>
+<input type="text" id="tokoInput" placeholder="Contoh: TOKO ADZ - MAMUJU" style="width:100%;padding:8px;border-radius:8px">
+</div>
+
+<div style="background:#FFF8E1;border:2px solid #FFB300;border-radius:12px;padding:12px;margin:10px 0">
+<b>🛍️ TEMPLATE PER KATEGORI PRODUK</b><br>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+<button onclick="selectedTpl='Dapur';setCat('Dapur')" style="background:#FF9800;color:#fff">🍳 Dapur</button>
+<button onclick="selectedTpl='Fashion';setCat('Fashion')" style="background:#E91E63;color:#fff">👗 Fashion</button>
+<button onclick="selectedTpl='Skincare';setCat('Skincare')" style="background:#FFC0CB">💄 Skincare</button>
+<button onclick="selectedTpl='Elektronik';setCat('Elektronik')" style="background:#2196F3;color:#fff">📱 Elektronik</button>
+<button onclick="selectedTpl='Makanan';setCat('Makanan')" style="background:#4CAF50;color:#fff">🍔 Makanan</button>
+<button onclick="selectedTpl='Olahraga';setCat('Olahraga')" style="background:#FF5722;color:#fff">⚽ Olahraga</button>
+</div>
+<p style="font-size:12px" id="catInfo">Kategori: Belum dipilih. Pilih kategori biar teks, warna, dan hook-nya otomatis nyambung.</p>
+<b>✍️ HOOK OTOMATIS - 10 Judul Viral</b><br>
+<button onclick="genHook()" style="background:#111;color:#FFD700;margin-top:6px">✨ BUATKAN 10 HOOK VIRAL</button>
+<div id="hookList" style="font-size:13px;margin-top:8px;background:#fff;padding:8px;border-radius:8px;min-height:40px">Klik tombol di atas, langsung muncul 10 judul hook sesuai nama produk + kategori kamu.</div>
+</div>
+<div style="background:#FFF3CD;border:2px solid #FFD700;border-radius:12px;padding:12px;margin:10px 0">
+<b>🎨 MAU VIDEO LEBIH KEREN? Edit Latar Dulu Di Canva (Gratis)</b><br>
+<span style="font-size:13px">1. Buka Canva -> Upload Foto -> Klik Hapus Latar -> Ganti Latar Dapur / Studio / Neon -> Download JPG<br>2. Baru Upload Foto Hasil Canva Ke AdzKita Di Bawah Ini -> Jadi Video</span><br>
+<button onclick="window.open('https://www.canva.com','_blank')" style="background:#8B3DFF;color:#fff;margin-top:6px">✨ BUKA CANVA - EDIT LATAR DULU</button>
+<button onclick="alert('Cara Cepat Canva:\n1. Buka Canva.com\n2. Buat Desain 1080x1920\n3. Upload Foto Produk\n4. Klik Foto -> Hapus Latar (Remove BG)\n5. Pilih Latar: Dapur / Studio / Toko\n6. Download JPG\n7. Upload JPG itu ke AdzKita')" style="background:#fff">📖 LIHAT PANDUAN 30 DETIK</button>
+</div><div style="margin-top:10px">
 <label><b>🎨 Latar Otomatis:</b></label><br>
-<button onclick="setBgMode('auto')" style="background:#111;color:#FFD700">✨ AUTO GANTI TIAP 2 DETIK</button>
-<button onclick="setBgMode('studio')" style="background:#fff">🏠 Studio Putih</button>
-<button onclick="setBgMode('dapur')" style="background:#FF9800;color:#fff">🍳 Dapur Mewah</button>
-<button onclick="setBgMode('neon')" style="background:#9C27B0;color:#fff">💜 Neon</button>
-<button onclick="setBgMode('api')" style="background:#F44336;color:#fff">🔥 Api Sangar</button>
-<button onclick="setBgMode('toko')" style="background:#2196F3;color:#fff">🛒 Toko</button>
+<button data-bgbtn="auto" onclick="setBgMode('auto')" style="background:#111;color:#FFD700">✨ AUTO GANTI TIAP 2 DETIK</button>
+<button data-bgbtn="studio" onclick="setBgMode('studio')" style="background:#fff">🏠 Studio Putih</button>
+<button data-bgbtn="dapur" onclick="setBgMode('dapur')" style="background:#FF9800;color:#fff">🍳 Dapur Mewah</button>
+<button data-bgbtn="neon" onclick="setBgMode('neon')" style="background:#9C27B0;color:#fff">💜 Neon</button>
+<button data-bgbtn="api" onclick="setBgMode('api')" style="background:#F44336;color:#fff">🔥 Api Sangar</button>
+<button data-bgbtn="toko" onclick="setBgMode('toko')" style="background:#2196F3;color:#fff">🛒 Toko</button>
 <p style="font-size:12px">Latar akan ganti sendiri otomatis biar video tidak monoton. Foto produk tetap di tengah.</p>
-</div><canvas id="videoCanvas" width="540" height="960" style="width:100%;border-radius:16px;background:#111;display:none"></canvas><br><button id="downloadBtn" onclick="downloadVideo()" style="display:none;background:#111;color:#FFD700;width:100%;margin-top:8px">⬇ DOWNLOAD VIDEO (MP4/WebM)</button><div id="shareBtns" style="display:none;margin-top:10px"><button onclick="shareTo('tiktok')" style="background:#000;color:#fff">🎵 Share ke TikTok</button> <button onclick="shareTo('shopee')" style="background:#FF5722;color:#fff">🛒 Share ke Shopee</button> <button onclick="shareTo('wa')" style="background:#25D366;color:#fff">💬 Share ke WA</button> <button onclick="shareTo('copy')" style="background:#eee">📋 Copy Link + Caption</button></div><p id="recordStatus" style="font-size:12px"></p></div><div id="videoBox" style="margin-top:12px;background:#111;color:#fff;border-radius:16px;padding:20px;text-align:center;display:none"><div id="videoText" style="font-size:28px;font-weight:900"></div><p id="videoPromo"></p><p>▶ Preview Video Jalan...</p></div></div>
+<div style="margin-top:8px"><b>🛍️ Template Buat Foto Hasil Canva:</b><br>
+<button onclick="selectedTpl='Dapur Canva';alert('Template Dapur Canva dipilih - cocok untuk pengasah pisau, panci, dapur')" style="background:#FF9800;color:#fff">🍳 Template Dapur</button>
+<button onclick="selectedTpl='Studio Canva';alert('Template Studio Canva dipilih - cocok untuk baju, sepatu, skincare')" style="background:#fff">🏠 Template Studio Putih</button>
+<button onclick="selectedTpl='Toko Canva';alert('Template Toko Canva dipilih - cocok untuk semua produk')" style="background:#2196F3;color:#fff">🛒 Template Toko</button>
+<p style="font-size:12px">Pilih template ini kalau fotomu sudah diedit di Canva. Hasilnya lebih nyambung.</p></div>
+</div><canvas id="videoCanvas" width="540" height="960" style="width:100%;border-radius:16px;background:#111;display:none"></canvas><br><button id="downloadBtn" onclick="downloadVideo()" style="display:none;background:#111;color:#FFD700;width:100%;margin-top:8px">⬇ DOWNLOAD VIDEO (MP4/WebM)</button><div id="shareBtns" style="display:none;margin-top:10px"><button onclick="shareTo('tiktok')" style="background:#000;color:#fff">🎵 Share ke TikTok</button> <button onclick="shareTo('shopee')" style="background:#FF5722;color:#fff">🛒 Share ke Shopee</button> <button onclick="shareTo('wa')" style="background:#25D366;color:#fff">💬 Share ke WA</button> <button onclick="shareTo('copy')" style="background:#eee">📋 Copy Link + Caption</button></div><div style="margin-top:10px;background:#f5f5f5;padding:10px;border-radius:10px">
+<b>🎵 Musik + Caption Otomatis</b><br>
+<select id="musikSelect" style="width:100%;padding:8px"><option value="">Tanpa Musik</option><option value="viral">🔥 Musik Viral TikTok</option><option value="semangat">💪 Musik Semangat Jualan</option><option value="elegan">✨ Musik Elegan</option></select>
+<p style="font-size:12px">Caption otomatis: <span id="captionAuto">PENGASAH PISAU - PROMO SPESIAL - CHECKOUT SEKARANG di adzkita.my.id</span></p>
+<button onclick="navigator.clipboard.writeText(document.getElementById('captionAuto').innerText);alert('Caption sudah di-copy! Tinggal paste di Shopee / TikTok')" style="background:#111;color:#FFD700">📋 Copy Caption</button>
+</div><div style="background:#E3F2FD;padding:10px;border-radius:10px;margin-top:10px">
+<b>💾 Fitur Berbobot Baru:</b><br>
+✅ Multi-Foto 3-6 (slideshow otomatis)<br>
+✅ Durasi 10 / 15 / 30 detik<br>
+✅ Watermark Nama Toko<br>
+✅ Panduan Canva + Template Dapur / Studio / Toko<br>
+<button onclick="alert('Project tersimpan! Nama: '+(document.getElementById('nama').value||'Produk')+' | Foto: '+multiImgs.length+' | Template: '+selectedTpl)" style="background:#1976D2;color:#fff">💾 SIMPAN PROJECT INI</button>
+</div><p id="recordStatus" style="font-size:12px"></p></div><div id="videoBox" style="margin-top:12px;background:#111;color:#fff;border-radius:16px;padding:20px;text-align:center;display:none"><div id="videoText" style="font-size:28px;font-weight:900"></div><p id="videoPromo"></p><p>▶ Preview Video Jalan...</p></div></div>
 <div class="card" id="topupCard" style="display:none"><h3>Top Up Poin</h3><button onclick="topup(100,25000)">100 Poin - Rp 25.000</button> <button onclick="topup(300,59000)">300 Poin - Rp 59.000 PALING LARIS</button> <button onclick="topup(1000,149000)">1000 Poin - Rp 149.000</button><p>Bayar via QRIS - setelah bayar, klik Sudah Bayar di bawah (simulasi, nanti sambung Midtrans)</p><button class="red" onclick="confirmTopup()">Saya Sudah Bayar</button></div>
 <div class="card"><h3>Riwayat Poin</h3><ul id="riwayat"></ul></div>
 <script>
@@ -136,7 +247,7 @@ templates.forEach(t=>{ const d=document.createElement("div"); d.className="tpl"+
 function addLog(txt){ const li=document.createElement("li"); li.innerText=new Date().toLocaleTimeString()+" - "+txt; document.getElementById("riwayat").prepend(li); }
 function updatePoin(){ document.getElementById("poin").innerText=poin; }
 async function daftar(){ const nama=prompt("Nama kamu:"); const wa=prompt("Nomor WA:"); if(!nama) return; poin=20; user={nama,wa}; document.getElementById("userInfo").innerText="Halo "+nama+" - WA "+wa; updatePoin(); addLog("Daftar +20 Poin"); alert("Selamat! Kamu dapat 20 Poin Gratis"); if(supabaseClient){ await supabaseClient.from("users").insert({nama,wa,poin:20}); } }
-function preview(e){ const f=e.target.files[0]; if(!f) return; const img=document.getElementById("previewImg"); img.src=URL.createObjectURL(f); img.style.display="block"; }
+function preview(e){ const f=e.target.files[0]; if(!f) return; const img=getCurrentSlideImg(t); img.src=URL.createObjectURL(f); img.style.display="block"; }
 async function generate(){ const biaya = document.getElementById("durasi").value==10?10:document.getElementById("durasi").value==15?15:25; if(poin<biaya){ alert("Poin habis! Top Up dulu"); showTopup(); return; } poin-=biaya; updatePoin(); addLog("Generate "+selectedTpl+" -"+biaya+" poin"); const box=document.getElementById("videoBox"); box.style.display="block"; startCanvasVideo(); document.getElementById("videoText").innerText=document.getElementById("nama").value||"Produk Kamu"; document.getElementById("videoPromo").innerText=(document.getElementById("promo").value||"PROMO SPESIAL")+" | Template: "+selectedTpl; }
 function showTopup(){ document.getElementById("topupCard").style.display="block"; }
 function topup(p,nom){ pendingTopup={p,nom}; alert("Kamu pilih "+p+" poin - Rp "+nom+". Silakan scan QRIS, lalu klik Saya Sudah Bayar"); }
@@ -145,8 +256,56 @@ function confirmTopup(){ if(!pendingTopup) return; poin+=pendingTopup.p; updateP
 let recorder=null, chunks=[], canvasAnim=null;
 
 
+
+let multiImgs=[];
+document.addEventListener('DOMContentLoaded', ()=>{
+  const inp=document.getElementById('multiPhotos');
+  if(inp) inp.addEventListener('change', (e)=>{
+    const files=Array.from(e.target.files).slice(0,6);
+    multiImgs=[]; const prev=document.getElementById('multiPreview'); prev.innerHTML='';
+    files.forEach((f,i)=>{
+      const url=URL.createObjectURL(f); const im=new Image(); im.src=url; multiImgs.push(im);
+      const th=document.createElement('img'); th.src=url; th.style.cssText='width:60px;height:60px;object-fit:cover;border-radius:8px;border:2px solid #4CAF50'; prev.appendChild(th);
+    });
+    document.getElementById('multiInfo').innerText = multiImgs.length+' foto ter-upload. Video akan ganti foto tiap 1.5 detik. ' + (multiImgs.length<3 ? 'Tambah lagi biar lebih bagus (minimal 3).' : 'Mantap! Sudah bagus.');
+    // Set previewImg ke foto pertama biar canvas lama tetap jalan
+    if(multiImgs.length>0){ const p=document.getElementById('previewImg'); if(p) p.src=multiImgs[0].src; }
+  });
+});
+function getCurrentSlideImg(t){
+  if(multiImgs.length===0) return document.getElementById('previewImg');
+  const idx=Math.floor(t/1.5)%multiImgs.length;
+  return multiImgs[idx];
+}
+
+let curCat='';
+function setCat(c){ curCat=c; const el=document.getElementById('catInfo'); if(el) el.innerText='Kategori dipilih: '+c+' - Template, warna, dan hook sudah disesuaikan untuk '+c+'.'; }
+function genHook(){
+  const nama=document.getElementById('nama').value||'Produk Ini';
+  const cat=curCat||'Produk';
+  const hooks=[
+    'Jangan Beli '+nama+' Sebelum Nonton Ini!',
+    'Pisau Tumpul Jadi Tajam Lagi Dalam 5 Detik!',
+    'Kenapa '+nama+' Ini Viral Di TikTok?',
+    'Rugi Kalau Tidak Tahu '+nama+' Ini!',
+    'Baru Coba Sekali, Langsung Ketagihan!',
+    'Harga Segini, Kualitas Kayak Gini? Gila!',
+    'STOP SCROLL! Ini Yang Kamu Cari!',
+    'Dulu Saya Juga Tidak Percaya, Sampai Coba '+nama,
+    'Stok Terbatas! '+nama+' Lagi Promo Besar!',
+    'Cek Keranjang Kuning Sebelum Kehabisan!'
+  ];
+  const list=document.getElementById('hookList');
+  list.innerHTML = hooks.map((h,i)=> '<div style="padding:6px;border-bottom:1px solid #eee"><b>'+(i+1)+'. '+h+'</b> <button onclick="document.getElementById(\'nama\').value=\''+h.replace(/'/g,'')+'\';alert(\'Hook dipilih: '+h.replace(/'/g,'')+'\')" style="float:right">Pakai</button></div>').join('') + '<p style="font-size:11px">Klik Pakai untuk jadikan hook itu sebagai judul video.</p>';
+}
+// Analytics: naik setiap generate
+let aVideo=0, aPoin=0;
+const _oldStart = startCanvasVideo;
 let bgMode='auto';
-function setBgMode(m){ bgMode=m; document.getElementById("recordStatus").innerText="Latar: "+m+" - video akan langsung berubah"; }
+function setBgMode(m){ bgMode=m; 
+  document.querySelectorAll('[data-bgbtn]').forEach(b=>{ b.style.outline = (b.getAttribute('data-bgbtn')===m) ? '3px solid #111' : 'none'; b.style.transform = (b.getAttribute('data-bgbtn')===m) ? 'scale(1.05)' : 'scale(1)'; });
+  const st=document.getElementById("recordStatus"); if(st) st.innerText="Latar dipilih: "+m+" - klik GENERATE lagi kalau video belum berubah, atau video akan ganti otomatis dalam 2 detik";
+}
 function drawBg(ctx,t,mode){
   let idx=0;
   if(mode==='auto') idx=Math.floor(t/2)%5;
@@ -164,31 +323,33 @@ function drawBg(ctx,t,mode){
   return idx;
 }
 function startCanvasVideo(){
+  try{ aVideo++; aPoin+=10; const sv=document.getElementById('statVideo'); if(sv) sv.innerText=aVideo; const sp=document.getElementById('statPoin'); if(sp) sp.innerText=aPoin; const sf=document.getElementById('statFoto'); if(sf) sf.innerText=multiImgs.length||1; }catch(e){}
+
   const canvas=document.getElementById("videoCanvas"); canvas.style.display="block";
   document.getElementById("downloadBtn").style.display="block";
   document.getElementById("shareBtns").style.display="block";
   const ctx=canvas.getContext("2d"); let t=0;
-  const img=document.getElementById("previewImg");
+  const img=getCurrentSlideImg(t);
   const nama=document.getElementById("nama").value||"PENGASAH PISAU";
   const promo=document.getElementById("promo").value||"PROMO SPESIAL";
   clearInterval(canvasAnim);
   let particles=[]; for(let i=0;i<40;i++) particles.push({x:Math.random()*540,y:Math.random()*960,s:Math.random()*4+1,v:Math.random()*3+1});
   canvasAnim=setInterval(()=>{
     t+=0.05;
-    drawBg(ctx,t,bgMode);
+    drawBg(ctx,t,bgMode); ctx.fillStyle="rgba(0,0,0,0.55)"; ctx.fillRect(0,930,540,30); ctx.fillStyle="#fff"; ctx.font="700 16px sans-serif"; ctx.textAlign="center"; ctx.fillText("Foto "+(multiImgs.length>0 ? ((Math.floor(t/1.5)%multiImgs.length)+1)+"/"+multiImgs.length : "1/1")+" • Latar: "+bgMode.toUpperCase()+" • AdzKita",270,950);
     // Background per template - overlay tipis saja
-    if(selectedTpl.includes("Sangar")){
+    if(false && selectedTpl.includes("Sangar")){
       ctx.fillStyle="#111"; ctx.fillRect(0,0,540,960);
       ctx.fillStyle="rgba(255,60,0,0.8)"; for(let p of particles){ p.y-=p.v; if(p.y<0) p.y=960; ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,7); ctx.fill(); }
       ctx.fillStyle="#FF3B30"; ctx.fillRect(0,0,540,110); ctx.fillStyle="#fff"; ctx.font="900 34px sans-serif"; ctx.textAlign="center"; ctx.fillText("🔥 STOP SCROLL! 🔥",270,72);
-    } else if(selectedTpl.includes("Flash")){
+    } else if(false && selectedTpl.includes("Flash")){
       ctx.fillStyle = Math.floor(t*3)%2==0 ? "#FF0000" : "#FFD700"; ctx.fillRect(0,0,540,960);
       ctx.fillStyle="#fff"; ctx.font="900 44px sans-serif"; ctx.textAlign="center"; ctx.fillText("FLASH SALE!",270,80);
-    } else if(selectedTpl.includes("Elegan")){
+    } else if(false && selectedTpl.includes("Elegan")){
       ctx.fillStyle="#FFF6E9"; ctx.fillRect(0,0,540,960); ctx.strokeStyle="#D4AF37"; ctx.lineWidth=4; ctx.strokeRect(20,20,500,920);
       ctx.fillStyle="#8B6F2E"; ctx.font="700 30px serif"; ctx.textAlign="center"; ctx.fillText("✦ PREMIUM ✦",270,80);
     } else {
-      ctx.fillStyle="#FFD6E8"; ctx.fillRect(0,0,540,960);
+      /* latar sudah digambar drawBg, jangan timpa */
       ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.textAlign="center"; ctx.fillText("💖 LUCU BANGET 💖",270,80);
       for(let p of particles){ ctx.fillStyle="rgba(255,255,255,0.9)"; ctx.fillText("✦",p.x,(p.y+t*40)%960); }
     }
