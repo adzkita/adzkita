@@ -1,14 +1,57 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AdzKita - Foto Jadi Video Iklan</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+let recorder=null, chunks=[], canvasAnim=null;
+function startCanvasVideo(){
+  const canvas=document.getElementById("videoCanvas"); canvas.style.display="block";
+  document.getElementById("downloadBtn").style.display="block";
+  const ctx=canvas.getContext("2d"); let t=0;
+  const img=document.getElementById("previewImg");
+  const nama=document.getElementById("nama").value||"Produk Kamu";
+  const promo=document.getElementById("promo").value||"PROMO SPESIAL";
+  clearInterval(canvasAnim);
+  canvasAnim=setInterval(()=>{
+    t+=0.05;
+    ctx.fillStyle="#111"; ctx.fillRect(0,0,540,960);
+    ctx.fillStyle="#FF3B30"; ctx.fillRect(0,0,540,120);
+    ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.textAlign="center"; ctx.fillText("AdzKita",270,75);
+    const scale=1+0.1*Math.sin(t*2);
+    const w=360*scale, h=360*scale;
+    if(img && img.src){ try{ ctx.drawImage(img,270-w/2,220-w/2,w,h); }catch(e){ ctx.fillStyle="#FFD700"; ctx.fillRect(90,220,360,360); } }
+    else { ctx.fillStyle="#FFD700"; ctx.fillRect(90,220,360,360); ctx.fillStyle="#111"; ctx.font="900 28px sans-serif"; ctx.fillText("FOTO PRODUK",270,400); }
+    ctx.fillStyle="#FFD700"; ctx.font="900 36px sans-serif"; ctx.fillText(nama.substring(0,20),270,660);
+    ctx.fillStyle="#fff"; ctx.font="800 28px sans-serif"; ctx.fillText(promo.substring(0,24),270,710);
+    ctx.fillStyle="#FF3B30"; ctx.beginPath(); ctx.arc(270,820,50,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.fillText("▶",270,832);
+    ctx.fillStyle="#888"; ctx.font="16px sans-serif"; ctx.fillText("Template: "+selectedTpl,270,920);
+  },50);
+}
+function downloadVideo(){
+  const canvas=document.getElementById("videoCanvas");
+  document.getElementById("recordStatus").innerText="Merekam video 10 detik... jangan tutup halaman ini";
+  const stream=canvas.captureStream(30);
+  chunks=[]; 
+  let mime="video/webm";
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported("video/mp4")) mime="video/mp4";
+  recorder=new MediaRecorder(stream,{mimeType:mime, videoBitsPerSecond:5000000});
+  recorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+  recorder.onstop=()=>{
+    const blob=new Blob(chunks,{type:mime});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download="adzkita-video."+(mime.includes("mp4")?"mp4":"webm"); a.click();
+    document.getElementById("recordStatus").innerText="Video berhasil di-download! Cek galeri / folder Download kamu. Bisa langsung upload ke Shopee Video / TikTok.";
+  };
+  recorder.start(); setTimeout(()=>{ recorder.stop(); },10000);
+}
+</script>
 <style>body{font-family:sans-serif;background:#FFF6E9;margin:0;padding:16px} .card{background:#fff;border-radius:20px;padding:16px;margin:12px 0;box-shadow:0 4px 20px rgba(0,0,0,.08)} button{border:0;border-radius:20px;padding:12px 18px;font-weight:800;cursor:pointer} .red{background:#FF3B30;color:#fff} .black{background:#111;color:#FFD700} input{width:100%;padding:12px;border-radius:12px;border:1px solid #ddd;margin:6px 0;box-sizing:border-box} .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px} .tpl{border:2px solid #eee;border-radius:16px;padding:12px;text-align:center;cursor:pointer} .tpl.active{border-color:#111;background:#111;color:#FFD700}</style></head>
 <body><h1>🔥 AdzKita</h1><p>Upload Foto. Jadi Video Iklan. Laku!</p>
 <div class="card"><b>Saldo Poin: <span id="poin">0</span></b> <button class="red" onclick="showTopup()">Top Up</button> <button class="black" onclick="daftar()">Daftar Gratis +20 Poin</button><p id="userInfo">Belum login - daftar dulu</p></div>
-<div class="card"><h3>1. Upload Foto Produk</h3><input type="file" accept="image/*" onchange="preview(event)"><img id="previewImg" style="width:100%;border-radius:16px;display:none"><h3>2. Nama Produk & Promo</h3><input id="nama" placeholder="Nama Produk, misal: Krim Pemutih"><input id="promo" placeholder="Promo, misal: DISKON 50%"><h3>3. Pilih Template</h3><div class="grid" id="tplGrid"></div><h3>4. Durasi</h3><select id="durasi"><option value="10">10 detik - 10 poin</option><option value="15">15 detik - 15 poin</option><option value="30">30 detik - 25 poin</option></select><br><br><button class="red" style="width:100%" onclick="generate()">GENERATE VIDEO</button><div id="videoBox" style="margin-top:12px;background:#111;color:#fff;border-radius:16px;padding:20px;text-align:center;display:none"><div id="videoText" style="font-size:28px;font-weight:900"></div><p id="videoPromo"></p><p>▶ Preview Video Jalan...</p></div></div>
+<div class="card"><h3>1. Upload Foto Produk</h3><input type="file" accept="image/*" onchange="preview(event)"><img id="previewImg" style="width:100%;border-radius:16px;display:none"><h3>2. Nama Produk & Promo</h3><input id="nama" placeholder="Nama Produk, misal: Krim Pemutih"><input id="promo" placeholder="Promo, misal: DISKON 50%"><h3>3. Pilih Template</h3><div class="grid" id="tplGrid"></div><h3>4. Durasi</h3><select id="durasi"><option value="10">10 detik - 10 poin</option><option value="15">15 detik - 15 poin</option><option value="30">30 detik - 25 poin</option></select><br><br><button class="red" style="width:100%" onclick="generate()">GENERATE VIDEO</button><div style="margin-top:12px"><canvas id="videoCanvas" width="540" height="960" style="width:100%;border-radius:16px;background:#111;display:none"></canvas><br><button id="downloadBtn" onclick="downloadVideo()" style="display:none;background:#111;color:#FFD700;width:100%;margin-top:8px">⬇ DOWNLOAD VIDEO (MP4/WebM)</button><p id="recordStatus" style="font-size:12px"></p></div><div id="videoBox" style="margin-top:12px;background:#111;color:#fff;border-radius:16px;padding:20px;text-align:center;display:none"><div id="videoText" style="font-size:28px;font-weight:900"></div><p id="videoPromo"></p><p>▶ Preview Video Jalan...</p></div></div>
 <div class="card" id="topupCard" style="display:none"><h3>Top Up Poin</h3><button onclick="topup(100,25000)">100 Poin - Rp 25.000</button> <button onclick="topup(300,59000)">300 Poin - Rp 59.000 PALING LARIS</button> <button onclick="topup(1000,149000)">1000 Poin - Rp 149.000</button><p>Bayar via QRIS - setelah bayar, klik Sudah Bayar di bawah (simulasi, nanti sambung Midtrans)</p><button class="red" onclick="confirmTopup()">Saya Sudah Bayar</button></div>
 <div class="card"><h3>Riwayat Poin</h3><ul id="riwayat"></ul></div>
 <script>
-const SUPABASE_URL = "https://hvftbtozhpfsokppenqj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_-w9S4-XQ6W6a41lfC29mcw_9kfhtXhN";
+const SUPABASE_URL = "GANTI_DENGAN_PROJECT_URL_KAMU";
+const SUPABASE_KEY = "GANTI_DENGAN_ANON_KEY_KAMU";
 let supabaseClient = null;
 if(SUPABASE_URL.startsWith("https")){ supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }
 let poin=0, user=null, pendingTopup=null;
@@ -20,10 +63,53 @@ function addLog(txt){ const li=document.createElement("li"); li.innerText=new Da
 function updatePoin(){ document.getElementById("poin").innerText=poin; }
 async function daftar(){ const nama=prompt("Nama kamu:"); const wa=prompt("Nomor WA:"); if(!nama) return; poin=20; user={nama,wa}; document.getElementById("userInfo").innerText="Halo "+nama+" - WA "+wa; updatePoin(); addLog("Daftar +20 Poin"); alert("Selamat! Kamu dapat 20 Poin Gratis"); if(supabaseClient){ await supabaseClient.from("users").insert({nama,wa,poin:20}); } }
 function preview(e){ const f=e.target.files[0]; if(!f) return; const img=document.getElementById("previewImg"); img.src=URL.createObjectURL(f); img.style.display="block"; }
-async function generate(){ const biaya = document.getElementById("durasi").value==10?10:document.getElementById("durasi").value==15?15:25; if(poin<biaya){ alert("Poin habis! Top Up dulu"); showTopup(); return; } poin-=biaya; updatePoin(); addLog("Generate "+selectedTpl+" -"+biaya+" poin"); const box=document.getElementById("videoBox"); box.style.display="block"; document.getElementById("videoText").innerText=document.getElementById("nama").value||"Produk Kamu"; document.getElementById("videoPromo").innerText=(document.getElementById("promo").value||"PROMO SPESIAL")+" | Template: "+selectedTpl; }
+async function generate(){ const biaya = document.getElementById("durasi").value==10?10:document.getElementById("durasi").value==15?15:25; if(poin<biaya){ alert("Poin habis! Top Up dulu"); showTopup(); return; } poin-=biaya; updatePoin(); addLog("Generate "+selectedTpl+" -"+biaya+" poin"); const box=document.getElementById("videoBox"); box.style.display="block"; startCanvasVideo(); document.getElementById("videoText").innerText=document.getElementById("nama").value||"Produk Kamu"; document.getElementById("videoPromo").innerText=(document.getElementById("promo").value||"PROMO SPESIAL")+" | Template: "+selectedTpl; }
 function showTopup(){ document.getElementById("topupCard").style.display="block"; }
 function topup(p,nom){ pendingTopup={p,nom}; alert("Kamu pilih "+p+" poin - Rp "+nom+". Silakan scan QRIS, lalu klik Saya Sudah Bayar"); }
 function confirmTopup(){ if(!pendingTopup) return; poin+=pendingTopup.p; updatePoin(); addLog("Top Up +"+pendingTopup.p+" Poin"); alert("Top Up Berhasil! +"+pendingTopup.p+" Poin"); pendingTopup=null; }
+
+let recorder=null, chunks=[], canvasAnim=null;
+function startCanvasVideo(){
+  const canvas=document.getElementById("videoCanvas"); canvas.style.display="block";
+  document.getElementById("downloadBtn").style.display="block";
+  const ctx=canvas.getContext("2d"); let t=0;
+  const img=document.getElementById("previewImg");
+  const nama=document.getElementById("nama").value||"Produk Kamu";
+  const promo=document.getElementById("promo").value||"PROMO SPESIAL";
+  clearInterval(canvasAnim);
+  canvasAnim=setInterval(()=>{
+    t+=0.05;
+    ctx.fillStyle="#111"; ctx.fillRect(0,0,540,960);
+    ctx.fillStyle="#FF3B30"; ctx.fillRect(0,0,540,120);
+    ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.textAlign="center"; ctx.fillText("AdzKita",270,75);
+    const scale=1+0.1*Math.sin(t*2);
+    const w=360*scale, h=360*scale;
+    if(img && img.src){ try{ ctx.drawImage(img,270-w/2,220-w/2,w,h); }catch(e){ ctx.fillStyle="#FFD700"; ctx.fillRect(90,220,360,360); } }
+    else { ctx.fillStyle="#FFD700"; ctx.fillRect(90,220,360,360); ctx.fillStyle="#111"; ctx.font="900 28px sans-serif"; ctx.fillText("FOTO PRODUK",270,400); }
+    ctx.fillStyle="#FFD700"; ctx.font="900 36px sans-serif"; ctx.fillText(nama.substring(0,20),270,660);
+    ctx.fillStyle="#fff"; ctx.font="800 28px sans-serif"; ctx.fillText(promo.substring(0,24),270,710);
+    ctx.fillStyle="#FF3B30"; ctx.beginPath(); ctx.arc(270,820,50,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="900 32px sans-serif"; ctx.fillText("▶",270,832);
+    ctx.fillStyle="#888"; ctx.font="16px sans-serif"; ctx.fillText("Template: "+selectedTpl,270,920);
+  },50);
+}
+function downloadVideo(){
+  const canvas=document.getElementById("videoCanvas");
+  document.getElementById("recordStatus").innerText="Merekam video 10 detik... jangan tutup halaman ini";
+  const stream=canvas.captureStream(30);
+  chunks=[]; 
+  let mime="video/webm";
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported("video/mp4")) mime="video/mp4";
+  recorder=new MediaRecorder(stream,{mimeType:mime, videoBitsPerSecond:5000000});
+  recorder.ondataavailable=e=>{ if(e.data.size>0) chunks.push(e.data); };
+  recorder.onstop=()=>{
+    const blob=new Blob(chunks,{type:mime});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a"); a.href=url; a.download="adzkita-video."+(mime.includes("mp4")?"mp4":"webm"); a.click();
+    document.getElementById("recordStatus").innerText="Video berhasil di-download! Cek galeri / folder Download kamu. Bisa langsung upload ke Shopee Video / TikTok.";
+  };
+  recorder.start(); setTimeout(()=>{ recorder.stop(); },10000);
+}
 </script>
 <p style="text-align:center;font-size:12px;color:#888">AdzKita v1 - Ganti SUPABASE_URL dan SUPABASE_KEY di dalam file ini dengan kunci dari Supabase kamu.</p>
 </body></html>
